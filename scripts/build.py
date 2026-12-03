@@ -445,6 +445,19 @@ def src_line(s):
     return f'<a href="https://www.openstreetmap.org/{typ}/{o[1:]}">© OpenStreetMap contributors</a>（地図データ。施設に確かめた情報ではありません）'
 
 
+def clean_info(info):
+    """紹介文に近い長い文は載せず、事実だけを短く。"""
+    out = []
+    for k, v in info.items():
+        if k in ("住所", "郵便番号") or re.search(r"(注意点|備考|オフ会|食事内容|その他)", k):
+            continue
+        v = re.sub(r"\n?メニュー例[：:].*", "", str(v)).strip()
+        v = re.sub(r"\n+", " ／ ", v)
+        if v and len(v) <= 160:
+            out.append((k, v))
+    return out
+
+
 def spot_page(s, photos):
     k = s["kind"]
     lab, col, emo, slug = KIND[k]
@@ -540,7 +553,7 @@ def spot_page(s, photos):
     secs = []
     for x in s.get("exts", []):
         trs = "".join(f"<tr><th>{e(k)}</th><td>{e(v) if not str(v).startswith('http') else f'<a href={chr(34)}{e(v)}{chr(34)}>{e(v[:60])}</a>'}</td></tr>"
-                      for k, v in x.get("info", {}).items() if k not in ("住所",))
+                      for k, v in clean_info(x.get("info", {})))
         if trs:
             secs.append(f'<section class="blk"><h2>犬連れの条件・利用情報<small>{e(x["site"])}の掲載情報</small></h2><table class="info">{trs}</table>'
                         f'<p class="src">出典：<a href="{e(x["url"])}">{e(x["site"])}</a>（{e(x.get("fetched") or "")}に取得）。紹介記事は掲載元で読めます。</p></section>')

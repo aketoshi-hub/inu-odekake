@@ -402,7 +402,14 @@ def main():
             if v:
                 s["nearby"]["vet"] = [{"name": nm(x), "km": round(d, 1), "lat": x["lat"], "lng": x["lng"], "phone": x.get("phone", ""),
                                        "opening_hours": x.get("opening_hours", ""), "website": web_of(x)} for d, x in v]
+    CITY = re.compile(r"^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)?\s*((?:.{1,6}?郡)?.{1,6}?[市町村](?:.{1,4}?区)?|.{1,4}?区)")
     for s in spots:
+        if not s.get("city") and s.get("address"):
+            m = CITY.match(s["address"].replace(" ", ""))
+            if m:
+                s["city"] = re.sub(r"^.{1,6}?郡", "", m.group(2))
+                if not s.get("pref") and m.group(1):
+                    s["pref"] = m.group(1)
         s["city"] = s.get("city") or ""
         s["pref"] = s.get("pref") or ""
     AG = Grid(spots, 0.1)
