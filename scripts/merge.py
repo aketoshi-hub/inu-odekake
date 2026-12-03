@@ -140,6 +140,20 @@ def size_info(t):
     return out
 
 
+def ext_size(info):
+    s = " ".join(f"{k} {v}" for k, v in info.items() if re.search(r"(犬種|サイズ|大きさ|エリア|ドッグラン)", k))
+    out = []
+    if re.search(r"全犬種", s):
+        out.append("全犬種OK")
+    elif re.search(r"大型犬", s) and not re.search(r"大型犬(不可|NG|は不可)", s):
+        out.append("大型犬OKの表示あり")
+    if re.search(r"小型犬(のみ|専用|限定)", s):
+        out.append("小型犬専用")
+    elif "小型犬" in s:
+        out.append("小型犬エリアあり")
+    return out
+
+
 def addr_of(t):
     parts = [t.get(k, "") for k in ("addr:province", "addr:city", "addr:quarter", "addr:neighbourhood", "addr:block_number", "addr:housenumber")]
     a = t.get("addr:full") or "".join(parts)
@@ -181,6 +195,18 @@ def main():
     sapa = [r for r in raw if r.get("highway") in ("services", "rest_area") and nm(r)]
     michi = [x for x in imp if x["kind"] == "michi"]
     VG, SG, HG, BG, SAG, MG = (Grid(x) for x in (vets, shops, hotels, beaches, sapa, michi))
+
+    def nearby_of(lat, lng):
+        nb = {}
+        v = VG.near(lat, lng, 10)[:4]
+        if v:
+            nb["vet"] = [{"name": nm(x), "km": round(d, 1), "lat": x["lat"], "lng": x["lng"], "phone": x.get("phone") or x.get("contact:phone", ""),
+                          "opening_hours": x.get("opening_hours", ""), "website": web_of(x)} for d, x in v]
+        v = SG.near(lat, lng, 5)[:4]
+        if v:
+            nb["shop"] = [{"name": nm(x), "km": round(d, 1), "lat": x["lat"], "lng": x["lng"], "opening_hours": x.get("opening_hours", ""),
+                           "website": web_of(x)} for d, x in v]
+        return nb
 
     spots = []
     for r in raw:
@@ -291,9 +317,73 @@ def main():
                       "t": {}, "web": "", "address": x.get("address", ""), "pref": x.get("pref", ""), "city": x.get("city", ""),
                       "src": x.get("srcname") or "kurumatabi", "src_url": x.get("src"), "fetched": x.get("fetched"), "rv": x["rv"],
                       "kind_ja2": x.get("kind_ja", ""), "tel": x.get("tel", ""), "size": [], "nearby": {}})
+
+    # ペット情報サイト（Honda Dog・ウォーカープラス）。地図データと同じ場所なら情報を足し、なければ新しく載せる
+    def pref_of(a):
+        for p in PREFS:
+            if (a or "").startswith(p):
+                return p
+        return ""
+
+    def norm(n):
+        return re.sub(r"[\s　・\-－（）()「」『』&＆!！]", "", (n or "").lower())
+
+    ext = []
+    HCAT = {"cafe": "cafe", "shop": "cafe", "dogrun": "dogrun", "complex": "play", "hotel": "stay"}
+    for x in load(D / "hondadog.json", []):
+        if not x.get("lat") or x.get("cat") not in HCAT:
+            continue
+        sid = "hd-" + x["url"].rstrip("/").split("/")[-1]
+        info = x.get("info", {})
+        ext.append({"sid": sid, "kind": HCAT[x["cat"]], "name": x["name"], "lat": x["lat"], "lng": x["lng"], "address": x.get("address", ""),
+                    "tel": x.get("tel", ""), "web": info.get("ホームページ", "") if info.get("ホームページ", "").startswith("http") else "",
+                    "ext": {"site": "Honda Dog", "url": x["url"], "fetched": x.get("fetched"), "info": info}, "shop_kind": x["cat"]})
+    for x in load(D / "walker.json", []):
+        if not x.get("lat") or not x.get("name"):
+            continue
+        info = x.get("info", {})
+        pet = info.get("ペットの同伴", "")
+        if pet and re.search(r"(不可|なし|NG)", pet) and not re.search(r"(一部|可)", pet.replace("不可", "")):
+            continue
+        cat = info.get("カテゴリ・タグ", "")
+        kind = ("cafe" if re.search(r"(カフェ|レストラン|グルメ|食堂|ランチ|スイーツ|パン|そば|うどん|ラーメン|居酒屋|バー|料理)", cat) else
+                "stay" if re.search(r"(ホテル|旅館|民宿|ペンション|宿|キャンプ|グランピング|コテージ)", cat) else "play")
+        sid = x["url"].rstrip("/").split("/")[-1]
+        ext.append({"sid": sid, "kind": kind, "name": x["name"], "lat": x["lat"], "lng": x["lng"], "address": info.get("住所", ""),
+                    "tel": info.get("電話番号（メイン）", ""), "web": info.get("公式サイト", ""),
+                    "ext": {"site": "ウォーカープラス", "url": x["url"], "fetched": x.get("fetched"), "info": info}})
+    EG = Grid([s for s in spots], 0.02)
+    for x in ext:
+        hit = None
+        for d, o in EG.near(x["lat"], x["lng"], 0.25):
+            a, b = norm(o["name"]), norm(x["name"])
+            if a and b and (a in b or b in a or a[:5] == b[:5]):
+                hit = o
+                break
+        if hit:
+            hit.setdefault("exts", []).append(x["ext"])
+            if not hit.get("web") and x["web"]:
+                hit["web"] = x["web"]
+            if not hit.get("tel") and x["tel"]:
+                hit["tel"] = x["tel"]
+            if x["address"] and (not hit.get("address") or hit.get("addr_approx")):
+                hit["address"], hit["addr_approx"] = x["address"], False
+            if hit.get("noname"):
+                hit["name"], hit["noname"] = x["name"], False
+            continue
+        a = addr.get(f'{x["lat"]:.5f},{x["lng"]:.5f}')
+        spots.append({"sid": x["sid"], "kind": x["kind"], "name": x["name"], "lat": x["lat"], "lng": x["lng"], "t": {}, "web": x["web"],
+                      "address": x["address"], "tel": x["tel"], "pref": (a[0] if a and a[0] else pref_of(x["address"])),
+                      "city": (a[1] if a and a[0] else ""), "src": "ext", "exts": [x["ext"]], "size": ext_size(x["ext"]["info"]),
+                      "nearby": nearby_of(x["lat"], x["lng"])})
+    for s in spots:
+        for x in s.get("exts", []):
+            for z in ext_size(x["info"]):
+                if z not in s.get("size", []):
+                    s.setdefault("size", []).append(z)
     # まわりの犬スポット（ほかの種類）
     for s in spots:
-        if s["src"] != "osm":
+        if s["src"] not in ("osm", "ext"):
             lat, lng = s["lat"], s["lng"]
             v = VG.near(lat, lng, 10)[:4]
             if v:
@@ -322,6 +412,7 @@ def main():
         sc += 0.3 if t.get("fee") else 0
         sc += 0.6 if not s.get("noname") else 0
         sc += 0.4 if s.get("in_michi") or s.get("in_sapa") else 0
+        sc += 1.0 if s.get("exts") else 0
         sc += 0.3 if t.get("_area", 0) and t["_area"] > 800 else 0
         s["score"] = round(min(sc, 5), 1)
     spots.sort(key=lambda s: (PREFS.index(s["pref"]) if s.get("pref") in PREFS else 99, s["kind"], s["name"]))

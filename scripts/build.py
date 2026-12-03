@@ -279,7 +279,7 @@ def page(title, body, desc="", path="/", extra_head=""):
 <header class="site"><div class="in"><a class="logo" href="/">{SITE_NAME}<small>{TAGLINE}</small></a>
 <nav class="main"><a href="/">さがす</a><a href="/map/">地図</a><a href="/area/">地域別</a><a href="/about/">このサイトについて</a></nav></div></header>
 <main>{body}</main>
-<footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、古い場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。</footer>
+<footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／犬連れ情報の一部：Honda Dog・ウォーカープラスの掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、古い場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。</footer>
 <script>document.addEventListener('click',function(ev){{var a=ev.target.closest&&ev.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^https?:/.test(h)&&a.host!==location.host){{a.target='_blank';a.rel=(a.rel?a.rel+' ':'')+'noopener'}}}},true)</script>
 </body></html>"""
 
@@ -313,6 +313,10 @@ def stance(s):
     if s.get("stay_kind") == "rv":
         return ('<div class="note ok">車中泊を受け入れている有料施設（RVパーク・くるま旅パークなど）で、掲載元にペット同伴可とある場所です。'
                 'ペットのルール（ケージ、サイズ、頭数、追加料金など）は施設ごとに違うので、予約のときに確かめてください。</div>')
+    if src == "ext" or s.get("exts"):
+        site = "・".join(dict.fromkeys(x["site"] for x in s.get("exts", [])))
+        return (f'<div class="note ok">ペット情報サイト（{e(site)}）に、犬連れで利用できる施設として載っている場所です。'
+                '犬が入れる範囲（店内・テラス・一部エリア）、犬の大きさ、料金は変わることがあるので、行く前に施設に確かめてください。</div>')
     if src == "michi":
         return '<div class="note ok">道の駅の公式情報で、設備に「ドッグラン」とある駅です。場所・利用時間・利用条件は駅に確かめてください。</div>'
     if k == "dogrun":
@@ -425,6 +429,9 @@ def src_line(s):
         return f'<a href="{e(s.get("src_url"))}">RV-Park.jp（日本RV協会）</a>の掲載情報（{f}に取得）'
     if s.get("src") == "kurumatabi":
         return f'<a href="{e(s.get("src_url"))}">くるま旅クラブ（日本RV協会）</a>の掲載情報（{f}に取得）'
+    if s.get("src") == "ext":
+        x = s["exts"][0]
+        return f'<a href="{e(x["url"])}">{e(x["site"])}</a>の掲載情報（{e(x.get("fetched") or "")}に取得）'
     o = s["sid"]
     typ = {"n": "node", "w": "way", "r": "relation"}.get(o[0], "node")
     return f'<a href="https://www.openstreetmap.org/{typ}/{o[1:]}">© OpenStreetMap contributors</a>（地図データ。施設に確かめた情報ではありません）'
@@ -523,6 +530,12 @@ def spot_page(s, photos):
             f'<p class="src">出典：{src_line(s)}。変わることがあるので、行く前に確かめてください。</p></section>')
 
     secs = []
+    for x in s.get("exts", []):
+        trs = "".join(f"<tr><th>{e(k)}</th><td>{e(v) if not str(v).startswith('http') else f'<a href={chr(34)}{e(v)}{chr(34)}>{e(v[:60])}</a>'}</td></tr>"
+                      for k, v in x.get("info", {}).items() if k not in ("住所",))
+        if trs:
+            secs.append(f'<section class="blk"><h2>犬連れの条件・利用情報<small>{e(x["site"])}の掲載情報</small></h2><table class="info">{trs}</table>'
+                        f'<p class="src">出典：<a href="{e(x["url"])}">{e(x["site"])}</a>（{e(x.get("fetched") or "")}に取得）。紹介記事は掲載元で読めます。</p></section>')
     mm = minimap(s)
     if mm:
         secs.append(mm)
@@ -756,6 +769,7 @@ def main():
 <li>道の駅のドッグラン：<a href="https://www.michi-no-eki.jp/">道の駅公式ホームページ</a>（全国「道の駅」連絡会）の設備情報。</li>
 <li>犬と泊まれるRVパーク・くるま旅パーク：<a href="https://www.kurumatabi.com/">くるま旅クラブ</a>と<a href="https://rv-park.jp/">RV-Park.jp</a>（どちらも日本RV協会）の掲載内容から、ペット可否・料金などの事実情報を取り出しています。</li>
 <li>住所：国土地理院の逆ジオコーダで、地図上の位置から割り出したおおよその住所を補っています。</li>
+<li>犬連れOKの店・宿・施設の一部：<a href="https://www.honda.co.jp/dog/travel/">Honda Dog おでかけ情報</a>（本田技研工業）と<a href="https://www.walkerplus.com/spot_list/ss1007/">ウォーカープラス</a>（KADOKAWA）の掲載内容から、名前・住所・電話・営業時間・犬の条件などの事実情報だけを取り出しています。紹介文や写真は載せていません。くわしい記事は各ページのリンク先で読めます。</li>
 <li>写真：Wikimedia Commons。撮影者とライセンスを写真ごとに表示し、非営利限定のものは使っていません。お店のサイトやGoogleマップの写真は載せていません。</li>
 <li>地図：国土地理院の地理院タイル、Googleマップ。</li></ul></section>
 <section class="blk"><h2>広告について</h2><p>このサイトには、ペット用品、ペットと泊まれる宿の予約などの広告（アフィリエイトリンク）が入ることがあります。広告の枠には「PR」と表示しています。リンク先での申し込みや購入により、運営者が紹介料を受け取ることがあります。スポットの掲載や内容は、広告とは関係なく決めています。</p></section>
