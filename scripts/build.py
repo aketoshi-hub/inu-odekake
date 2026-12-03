@@ -285,7 +285,8 @@ def page(title, body, desc="", path="/", extra_head=""):
 <header class="site"><div class="in"><a class="logo" href="/">{SITE_NAME}<small>{TAGLINE}</small></a>
 <nav class="main"><a href="/">さがす</a><a href="/map/">地図</a><a href="/area/">地域別</a><a href="/about/">このサイトについて</a></nav></div></header>
 <main>{body}</main>
-<footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／犬連れ情報の一部：Honda Dog・ウォーカープラスの掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、古い場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。</footer>
+<footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／犬連れ情報の一部：Honda Dog・ウォーカープラスの掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、古い場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。
+<div style="margin-top:8px"><a href="http://webservice.recruit.co.jp/"><img src="http://webservice.recruit.co.jp/banner/hotpepper-s.gif" alt="ホットペッパーグルメ Webサービス" width="135" height="17" border="0" title="ホットペッパーグルメ Webサービス"></a></div></footer>
 <script>document.addEventListener('click',function(ev){{var a=ev.target.closest&&ev.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^https?:/.test(h)&&a.host!==location.host){{a.target='_blank';a.rel=(a.rel?a.rel+' ':'')+'noopener'}}}},true)</script>
 </body></html>"""
 
@@ -556,7 +557,8 @@ def spot_page(s, photos):
                       for k, v in clean_info(x.get("info", {})))
         if trs:
             secs.append(f'<section class="blk"><h2>犬連れの条件・利用情報<small>{e(x["site"])}の掲載情報</small></h2><table class="info">{trs}</table>'
-                        f'<p class="src">出典：<a href="{e(x["url"])}">{e(x["site"])}</a>（{e(x.get("fetched") or "")}に取得）。紹介記事は掲載元で読めます。</p></section>')
+                        f'<p class="src">出典：<a href="{e(x["url"])}">{e(x["site"])}</a>（{e(x.get("fetched") or "")}に取得）。紹介記事は掲載元で読めます。</p>'
+                        + (f'<p class="src">{HP_CREDIT} ホットペッパーグルメの情報は毎日取り直しています。</p>' if x["site"] == "ホットペッパーグルメ" else "") + '</section>')
     mm = minimap(s)
     if mm:
         secs.append(mm)
@@ -685,8 +687,59 @@ def feed(spots, photos):
             + "".join(items) + "</channel></rss>\n")
 
 
+CITY_RE = re.compile(r"^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)\s*((?:.{1,6}?郡)?.{1,6}?[市町村](?:.{1,4}?区)?|.{1,4}?区)")
+HP_CREDIT = ('<a href="http://webservice.recruit.co.jp/"><img src="http://webservice.recruit.co.jp/banner/hotpepper-s.gif" alt="ホットペッパーグルメ Webサービス" '
+             'width="135" height="17" border="0" title="ホットペッパーグルメ Webサービス"></a>')
+
+
+def add_hotpepper(spots):
+    """ビルドのたびに取り直したホットペッパーの「ペット可」の店を足す（保存しない）。"""
+    try:
+        hp = json.load(open(DATA / "hotpepper.json", encoding="utf-8"))
+    except FileNotFoundError:
+        return 0
+    import datetime as dt
+    today = dt.date.today().isoformat()
+    grid = defaultdict(list)
+    for s in spots:
+        grid[(round(s["lat"], 2), round(s["lng"], 2))].append(s)
+    norm = lambda n: re.sub(r"[\s　・\-（）()&＆]", "", (n or "").lower())
+    n = 0
+    for h in hp:
+        if not h.get("lat"):
+            continue
+        dup = None
+        for o in grid.get((round(h["lat"], 2), round(h["lng"], 2)), []):
+            a, b = norm(o["name"]), norm(h["name"])
+            if a and b and (a in b or b in a):
+                dup = o
+                break
+        info = {"ジャンル": h.get("genre", ""), "ペット": h.get("pet", ""), "営業時間": h.get("open", ""), "定休日": h.get("close", ""),
+                "予算": h.get("budget", ""), "駐車場": h.get("parking", ""), "禁煙席": h.get("non_smoking", ""), "カード": h.get("card", ""),
+                "最寄り駅": h.get("station", "")}
+        ext = {"site": "ホットペッパーグルメ", "url": h["url"], "fetched": today, "info": {k: v for k, v in info.items() if v}}
+        if dup:
+            dup.setdefault("exts", []).append(ext)
+            continue
+        m = CITY_RE.match(h.get("address", "").replace(" ", ""))
+        spots.append({"sid": "hp-" + h["id"], "kind": "cafe", "name": h["name"], "lat": h["lat"], "lng": h["lng"], "t": {}, "web": "",
+                      "address": h.get("address", ""), "pref": m.group(1) if m else "", "city": re.sub(r"^.{1,6}?郡", "", m.group(2)) if m else "",
+                      "src": "ext", "exts": [ext], "size": [], "nearby": {}, "rel": {}, "score": 1.5, "hp": True})
+        n += 1
+    return n
+
+
 def main():
+    import os
+    if os.environ.get("HOTPEPPER_KEY"):
+        sys.path.insert(0, str(Path(__file__).parent))
+        try:
+            import hotpepper
+            hotpepper.main()
+        except Exception as ex:
+            print("hotpepper 取得失敗", ex)
     spots = json.load(open(DATA / "spots.json", encoding="utf-8"))
+    print("hotpepper added", add_hotpepper(spots))
     try:
         photos = json.load(open(DATA / "photos.json", encoding="utf-8"))
     except FileNotFoundError:
@@ -791,6 +844,7 @@ def main():
 <li>犬と泊まれるRVパーク・くるま旅パーク：<a href="https://www.kurumatabi.com/">くるま旅クラブ</a>と<a href="https://rv-park.jp/">RV-Park.jp</a>（どちらも日本RV協会）の掲載内容から、ペット可否・料金などの事実情報を取り出しています。</li>
 <li>住所：国土地理院の逆ジオコーダで、地図上の位置から割り出したおおよその住所を補っています。</li>
 <li>犬連れOKの店・宿・施設の一部：<a href="https://www.honda.co.jp/dog/travel/">Honda Dog おでかけ情報</a>（本田技研工業）と<a href="https://www.walkerplus.com/spot_list/ss1007/">ウォーカープラス</a>（KADOKAWA）の掲載内容から、名前・住所・電話・営業時間・犬の条件などの事実情報だけを取り出しています。紹介文や写真は載せていません。くわしい記事は各ページのリンク先で読めます。</li>
+<li>ペット可の飲食店の一部：<a href="http://webservice.recruit.co.jp/">ホットペッパーグルメ Webサービス</a>（リクルート）から毎日取得しています。</li>
 <li>写真：Wikimedia Commons。撮影者とライセンスを写真ごとに表示し、非営利限定のものは使っていません。お店のサイトやGoogleマップの写真は載せていません。</li>
 <li>地図：国土地理院の地理院タイル、Googleマップ。</li></ul></section>
 <section class="blk"><h2>広告について</h2><p>このサイトには、ペット用品、ペットと泊まれる宿の予約などの広告（アフィリエイトリンク）が入ることがあります。広告の枠には「PR」と表示しています。リンク先での申し込みや購入により、運営者が紹介料を受け取ることがあります。スポットの掲載や内容は、広告とは関係なく決めています。</p></section>
