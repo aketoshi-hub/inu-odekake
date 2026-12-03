@@ -1,0 +1,32 @@
+name: OSMから犬の場所を集める（Geofabrik）
+
+on:
+  push:
+    branches: [claude/project-thread-eplda0]
+    paths: [scripts/osm_dog.py, .github/workflows/osm.yml]
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: 'JSON配列（例 ["chubu"]）'
+        default: '["kanto","chubu","hokkaido","tohoku","kansai","chugoku","shikoku","kyushu"]'
+
+permissions:
+  contents: write
+
+jobs:
+  osm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        region: ${{ fromJSON(inputs.regions || '["kanto","chubu","hokkaido","tohoku","kansai","chugoku","shikoku","kyushu"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: 抜き出す
+        run: python3 scripts/osm_dog.py ${{ matrix.region }}
+      - name: 保存
+        if: always()
+        run: bash scripts/save.sh "OSMデータ（${{ matrix.region }}）" data/raw/osm

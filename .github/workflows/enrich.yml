@@ -1,0 +1,36 @@
+name: 住所と写真を補う
+
+on:
+  push:
+    branches: [claude/project-thread-eplda0]
+    paths: [data/spots.json, scripts/addr.py, scripts/photos.py, .github/workflows/enrich.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: { group: enrich, cancel-in-progress: false }
+
+jobs:
+  addr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: 住所（国土地理院）
+        continue-on-error: true
+        run: python3 scripts/addr.py
+      - name: 保存
+        if: always()
+        run: bash scripts/save.sh "住所を補う" data/addr.json
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: 写真（Wikimedia Commons）
+        continue-on-error: true
+        run: python3 scripts/photos.py
+      - name: 保存
+        if: always()
+        run: bash scripts/save.sh "写真を更新" data/photos.json data/photos_done.json
