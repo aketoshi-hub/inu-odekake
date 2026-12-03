@@ -1,0 +1,25 @@
+name: ペット情報サイトから集める
+
+on:
+  push:
+    branches: [claude/project-thread-eplda0]
+    paths: [scripts/collect_hondadog.py, .github/workflows/sources.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: { group: sources, cancel-in-progress: false }
+
+jobs:
+  hondadog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Honda Dog おでかけ情報
+        continue-on-error: true
+        run: python3 scripts/collect_hondadog.py
+      - name: 保存
+        if: always()
+        run: bash scripts/save.sh "Honda Dogの施設情報" data/hondadog.json
