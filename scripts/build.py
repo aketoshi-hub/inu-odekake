@@ -35,9 +35,9 @@ AREAS = [("北海道", ["北海道"]),
          ("中国", ["鳥取県", "島根県", "岡山県", "広島県", "山口県"]),
          ("四国", ["徳島県", "香川県", "愛媛県", "高知県"]),
          ("九州・沖縄", ["福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"])]
-KIND = {  # 表示名, 色, 絵文字, URL名
-    "dogrun": ("ドッグラン", "#0ca678", "🐕", "dogrun"),
+KIND = {  # 表示名, 色, 絵文字, URL名（並び順＝一覧で上に出す順）
     "cafe": ("犬OKカフェ・店", "#ff6b3d", "☕", "cafe"),
+    "dogrun": ("ドッグラン", "#0ca678", "🐕", "dogrun"),
     "play": ("犬と遊べる・歩ける", "#2f80ed", "🌳", "play"),
     "stay": ("犬と泊まれる", "#8e6cd8", "🏕", "stay"),
 }
@@ -96,7 +96,13 @@ def dog_rule(s):
     v = (t.get("dog") or t.get("pets") or t.get("pets_allowed") or "").lower()
     if s.get("rv"):
         return s["rv"].get("pet", "")
-    return DOGTXT.get(v.split(";")[0], v)
+    r = DOGTXT.get(v.split(";")[0], v)
+    if not r:
+        for x in s.get("exts", []):
+            for k, val in x.get("info", {}).items():
+                if re.search(r"(犬の同伴|ペットの同伴|わんこ利用可能エリア|入店可能犬種)", k):
+                    return val[:40]
+    return r
 
 
 def fee_txt(t):
@@ -315,7 +321,9 @@ def stance(s):
                 'ペットのルール（ケージ、サイズ、頭数、追加料金など）は施設ごとに違うので、予約のときに確かめてください。</div>')
     if src == "ext" or s.get("exts"):
         site = "・".join(dict.fromkeys(x["site"] for x in s.get("exts", [])))
-        return (f'<div class="note ok">ペット情報サイト（{e(site)}）に、犬連れで利用できる施設として載っている場所です。'
+        lead = (f"{e(site)}で、犬連れで利用できると案内している場所です。" if "公式" in site else
+                f"ペット情報サイト（{e(site)}）に、犬連れで利用できる施設として載っている場所です。")
+        return (f'<div class="note ok">{lead}'
                 '犬が入れる範囲（店内・テラス・一部エリア）、犬の大きさ、料金は変わることがあるので、行く前に施設に確かめてください。</div>')
     if src == "michi":
         return '<div class="note ok">道の駅の公式情報で、設備に「ドッグラン」とある駅です。場所・利用時間・利用条件は駅に確かめてください。</div>'
@@ -540,7 +548,7 @@ def spot_page(s, photos):
     if mm:
         secs.append(mm)
     rel = s.get("rel", {})
-    for kk in ("dogrun", "cafe", "play", "stay"):
+    for kk in ("cafe", "dogrun", "play", "stay"):
         if kk == k and not rel.get(kk):
             continue
         items = rel.get(kk)
@@ -596,7 +604,7 @@ function match(d){
 function card(d){const K=KIND[d.k],km=me?dist(d):null;
  return `<a class="card" style="--c:${K[1]}" href="/s/${d.i}/"><div class="ph" style="${d.ph?`background-image:url('${esc(d.ph)}')`:''}">${d.ph?'':K[2]}</div><div><div class="nm"><span class="kb" style="background:${K[1]}">${K[0]}</span>${esc(d.n)}</div><div class="sub">${esc(PREFS[d.p-1]||'')} ${esc(d.c)}${km!==null?`　ここから${km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'}`:''}</div><div class="ic">${d.ic.map(x=>`<span class="${/OK|無料|犬|広い|エリア/.test(x)?'g':/室内|テラス|屋外|車中泊/.test(x)?'o':''}">${esc(x)}</span>`).join('')}</div></div></a>`}
 function render(){const r=DATA.filter(match);
- if(me)r.sort((a,b)=>dist(a)-dist(b));else r.sort((a,b)=>b.sc-a.sc||(b.ph?1:0)-(a.ph?1:0));
+ const KO=Object.keys(KIND);if(me)r.sort((a,b)=>dist(a)-dist(b));else r.sort((a,b)=>KO.indexOf(a.k)-KO.indexOf(b.k)||b.sc-a.sc||(b.ph?1:0)-(a.ph?1:0));
  $('#count').innerHTML=`<b>${r.length.toLocaleString()}</b> 件${me?'（近い順）':''}`;
  $('#list').innerHTML=r.slice(0,shown).map(card).join('');
  $('#more').style.display=r.length>shown?'block':'none';
@@ -698,7 +706,7 @@ def main():
         ("w", "公式サイトあり"), ("h", "営業時間あり"), ("v", "動物病院3km以内"), ("c", "車中泊OK")))
     stats = "".join(f'<a href="/?k={k}" style="--c:{v[1]}"><b>{cnt[k]:,}</b>{v[0]}</a>' for k, v in KIND.items())
     body = f"""<div class="hero"><h1>今日は、どこで走らせる？<br>犬と行ける場所を、全国から。</h1>
-<p>ドッグラン、犬連れで入れるカフェやお店、リードをつけて歩ける公園や浜、犬と泊まれる宿やRVパーク。地図データと公式情報から集めて、近くの動物病院まで並べています。</p>
+<p>犬連れで入れるカフェやお店、ドッグラン、リードをつけて歩ける公園や浜、犬と泊まれる宿やRVパーク。地図データと公式情報から集めて、近くの動物病院まで並べています。</p>
 <div class="stats">{stats}</div></div>
 <div class="search"><input id="q" type="search" placeholder="地名・施設名で探す（例：那須、湘南、ドッグカフェ）" autocomplete="off"></div>
 <div class="panel"><div class="chips"><button class="chip" id="near">📍 近い順</button></div>

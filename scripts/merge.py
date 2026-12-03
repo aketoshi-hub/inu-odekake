@@ -352,12 +352,25 @@ def main():
         ext.append({"sid": sid, "kind": kind, "name": x["name"], "lat": x["lat"], "lng": x["lng"], "address": info.get("住所", ""),
                     "tel": info.get("電話番号（メイン）", ""), "web": info.get("公式サイト", ""),
                     "ext": {"site": "ウォーカープラス", "url": x["url"], "fetched": x.get("fetched"), "info": info}})
+    YK = {"eat": "cafe", "shopping": "cafe", "stay": "stay"}
+    for x in load(D / "yamanashi.json", []):
+        if not x.get("lat") or not x.get("name"):
+            continue
+        info = x.get("info", {})
+        ext.append({"sid": "yk-" + x["cat"] + x["url"].split("pet_")[-1].split(".")[0], "kind": YK.get(x["cat"], "play"), "name": x["name"],
+                    "lat": x["lat"], "lng": x["lng"], "address": ("山梨県" + info.get("住所", "")) if info.get("住所") and not info["住所"].startswith("山梨") else info.get("住所", ""),
+                    "tel": info.get("電話番号", ""), "web": info.get("ホームページ", "") or info.get("URL", ""),
+                    "ext": {"site": "山梨県公式観光情報（ペット同伴）", "url": x["url"], "fetched": x.get("fetched"), "info": info}})
+    for x in load(D / "manual.json", []):
+        ext.append({"sid": x["sid"], "kind": x["kind"], "name": x["name"], "lat": x["lat"], "lng": x["lng"], "address": x.get("address", ""),
+                    "tel": x.get("tel", ""), "web": x.get("web", ""), "approx": x.get("approx"),
+                    "ext": {"site": x.get("src_name", "公式サイト"), "url": x.get("src_url", x.get("web", "")), "fetched": x.get("fetched"), "info": x.get("info", {})}})
     EG = Grid([s for s in spots], 0.02)
     for x in ext:
         hit = None
         for d, o in EG.near(x["lat"], x["lng"], 0.25):
             a, b = norm(o["name"]), norm(x["name"])
-            if a and b and (a in b or b in a or a[:5] == b[:5]):
+            if a and b and (a in b or b in a or (len(a) >= 5 and a[:5] == b[:5])):
                 hit = o
                 break
         if hit:

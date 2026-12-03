@@ -3,7 +3,7 @@ name: ペット情報サイトから集める
 on:
   push:
     branches: [claude/project-thread-eplda0]
-    paths: [scripts/collect_hondadog.py, scripts/collect_walker.py, .github/workflows/sources.yml]
+    paths: [scripts/collect_hondadog.py, scripts/collect_walker.py, scripts/collect_yamanashi.py, .github/workflows/sources.yml]
   workflow_dispatch:
 
 permissions:
@@ -34,3 +34,14 @@ jobs:
       - name: 保存
         if: always()
         run: bash scripts/save.sh "ウォーカープラスの施設情報" data/walker.json data/walker_list.json
+  yamanashi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: 山梨県公式観光情報（ペット同伴）
+        continue-on-error: true
+        run: python3 scripts/collect_yamanashi.py
+      - name: 保存
+        if: always()
+        run: bash scripts/save.sh "山梨県公式観光のペット同伴情報" data/yamanashi.json
