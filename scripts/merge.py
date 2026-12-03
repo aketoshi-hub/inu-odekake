@@ -343,7 +343,9 @@ def main():
             continue
         info = x.get("info", {})
         pet = info.get("ペットの同伴", "")
-        if pet and re.search(r"(不可|なし|NG)", pet) and not re.search(r"(一部|可)", pet.replace("不可", "")):
+        if not pet:  # 同伴の記載がない所は載せない
+            continue
+        if re.search(r"(不可|なし|NG)", pet) and not re.search(r"(一部|可)", pet.replace("不可", "")):
             continue
         cat = info.get("カテゴリ・タグ", "")
         kind = ("cafe" if re.search(r"(カフェ|レストラン|グルメ|食堂|ランチ|スイーツ|パン|そば|うどん|ラーメン|居酒屋|バー|料理)", cat) else
