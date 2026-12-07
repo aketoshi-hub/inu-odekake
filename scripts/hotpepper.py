@@ -46,7 +46,8 @@ def main():
                     "close": s.get("close", ""), "url": (s.get("urls") or {}).get("pc", ""), "pet": s.get("pet", ""),
                     "parking": s.get("parking", ""), "card": s.get("card", ""), "non_smoking": s.get("non_smoking", ""),
                     "budget": (s.get("budget") or {}).get("name", ""), "station": s.get("station_name", ""),
-                    "pref": (s.get("large_service_area") or {}).get("name", ""), "city": (s.get("middle_area") or {}).get("name", "")}
+                    "pref": (s.get("large_service_area") or {}).get("name", ""), "city": (s.get("middle_area") or {}).get("name", ""),
+                    "photo": ((s.get("photo") or {}).get("pc") or {}).get("l", ""), "photo_s": ((s.get("photo") or {}).get("pc") or {}).get("m", "")}
             avail = int(r.get("results_available") or 0)
             start += 100
             if start > avail or not got:

@@ -295,7 +295,7 @@ def page(title, body, desc="", path="/", extra_head=""):
 <div class="caution">掲載情報は変更されていたり、古くなっていたり、間違っていることがあります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設に直接確かめてください。このサイトは参考情報で、掲載内容による損害などの責任は負いません。</div>
 <main>{body}</main>
 <footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／犬連れ情報の一部：Honda Dog・ウォーカープラスの掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、変更されていたり古かったり、間違っている場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。当サイトは参考情報の提供のみを目的としており、掲載内容の正確さを保証せず、掲載内容の利用によって生じた損害について責任を負いません。
-<div style="margin-top:8px"><a href="http://webservice.recruit.co.jp/"><img src="http://webservice.recruit.co.jp/banner/hotpepper-s.gif" alt="ホットペッパーグルメ Webサービス" width="135" height="17" border="0" title="ホットペッパーグルメ Webサービス"></a></div></footer>
+<div style="margin-top:8px"><a href="http://webservice.recruit.co.jp/"><img src="http://webservice.recruit.co.jp/banner/hotpepper-s.gif" alt="ホットペッパーグルメ Webサービス" width="135" height="17" border="0" title="ホットペッパーグルメ Webサービス"></a> 飲食店の写真の一部：【画像提供：ホットペッパー グルメ】</div></footer>
 <script>document.addEventListener('click',function(ev){{var a=ev.target.closest&&ev.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^https?:/.test(h)&&a.host!==location.host){{a.target='_blank';a.rel=(a.rel?a.rel+' ':'')+'noopener'}}}},true)</script>
 </body></html>"""
 
@@ -473,7 +473,8 @@ def spot_page(s, photos):
     if ph:
         figs = "".join(
             f'<figure><a href="{e(p["page"])}"><img loading="lazy" src="{e(p["thumb"])}" alt="{e(s["name"])}の写真"></a>'
-            f'<figcaption>写真：{e(p.get("author") or "不明")}／{e(p.get("license") or "")}／Wikimedia Commons</figcaption></figure>' for p in ph[:6])
+            + (f'<figcaption>【画像提供：ホットペッパー グルメ】</figcaption></figure>' if p.get("via") == "hp" else
+             f'<figcaption>写真：{e(p.get("author") or "不明")}／{e(p.get("license") or "")}／Wikimedia Commons</figcaption></figure>') for p in ph[:6])
         gal = f'<div class="gallery">{figs}</div>'
     where = " ".join(x for x in (s.get("pref", ""), s.get("city", "")) if x)
     tiles = []
@@ -696,7 +697,7 @@ HP_CREDIT = ('<a href="http://webservice.recruit.co.jp/"><img src="http://webser
              'width="135" height="17" border="0" title="ホットペッパーグルメ Webサービス"></a>')
 
 
-def add_hotpepper(spots):
+def add_hotpepper(spots, photos):
     """ビルドのたびに取り直したホットペッパーの「ペット可」の店を足す（保存しない）。"""
     try:
         hp = json.load(open(DATA / "hotpepper.json", encoding="utf-8"))
@@ -712,6 +713,11 @@ def add_hotpepper(spots):
     for h in hp:
         if not h.get("lat"):
             continue
+        pet = h.get("pet", "")
+        if not pet or ("不可" in pet and "一部" not in pet):
+            continue
+        ph = h.get("photo") or ""
+        hp_ph = [{"thumb": ph, "page": h["url"], "via": "hp"}] if ph.startswith("http") and "noimage" not in ph else []
         dup = None
         for o in grid.get((round(h["lat"], 2), round(h["lng"], 2)), []):
             a, b = norm(o["name"]), norm(h["name"])
@@ -724,7 +730,11 @@ def add_hotpepper(spots):
         ext = {"site": "ホットペッパーグルメ", "url": h["url"], "fetched": today, "info": {k: v for k, v in info.items() if v}}
         if dup:
             dup.setdefault("exts", []).append(ext)
+            if hp_ph and not photos.get(dup["sid"]):
+                photos[dup["sid"]] = hp_ph
             continue
+        if hp_ph:
+            photos["hp-" + h["id"]] = hp_ph
         m = CITY_RE.match(h.get("address", "").replace(" ", ""))
         spots.append({"sid": "hp-" + h["id"], "kind": "cafe", "name": h["name"], "lat": h["lat"], "lng": h["lng"], "t": {}, "web": "",
                       "address": h.get("address", ""), "pref": m.group(1) if m else "", "city": re.sub(r"^.{1,6}?郡", "", m.group(2)) if m else "",
@@ -743,11 +753,11 @@ def main():
         except Exception as ex:
             print("hotpepper 取得失敗", ex)
     spots = json.load(open(DATA / "spots.json", encoding="utf-8"))
-    print("hotpepper added", add_hotpepper(spots))
     try:
         photos = json.load(open(DATA / "photos.json", encoding="utf-8"))
     except FileNotFoundError:
         photos = {}
+    print("hotpepper added", add_hotpepper(spots, photos))
     try:
         AFF.update(json.load(open(DATA / "affiliates.json", encoding="utf-8")))
     except FileNotFoundError:
