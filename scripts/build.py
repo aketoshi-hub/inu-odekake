@@ -130,6 +130,8 @@ def indoor(s):
 def badges(s, photos=None):
     t = s.get("t", {})
     out = []
+    if s.get("weak"):
+        out.append(("w", "犬OK未確認"))
     for z in s.get("size", [])[:2]:
         if "=" not in z:
             out.append(("g", z))
@@ -215,7 +217,7 @@ main{max-width:1100px;margin:0 auto;padding:0 16px 64px;overflow-wrap:anywhere}
 .card .sub{font-size:12px;color:var(--ink2)}
 .card .ic{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .ic span{font-size:11px;border-radius:5px;padding:1px 6px;background:var(--bg2);color:var(--ink2)}
-.ic span.g{background:#e0f6ee;color:#087f5b}.ic span.o{background:#fff0e8;color:#d9480f}
+.ic span.g{background:#e0f6ee;color:#087f5b}.ic span.o{background:#fff0e8;color:#d9480f}.ic span.w{background:#fff3cd;color:#7a5a00;border:1px solid #f0c36d}
 .kb{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--c);border-radius:4px;padding:0 6px;margin-right:4px}
 .more{display:block;margin:16px auto;padding:12px 28px;border-radius:999px;border:0;background:var(--orange);color:#fff;font-weight:700;box-shadow:0 4px 12px rgba(255,107,61,.3);font-size:15px;cursor:pointer;font-family:inherit}
 .area-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:12px 0 24px}
@@ -236,6 +238,10 @@ h2.sec{font-size:21px;margin:30px 0 8px}h2.sec:after{content:"";display:block;wi
 .btn.pri{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 4px 12px rgba(12,166,120,.3)}
 .note{font-size:13px;border-radius:12px;padding:10px 12px;margin:10px 0;background:#fff6ef;border:1px solid #ffd2b8}
 .note.ok{background:#ecfaf3;border-color:#b2ead3}
+.note.warn{background:#fff3cd;border-color:#f0c36d}
+.caution{background:#fff3cd;border-bottom:1px solid #f0c36d;font-size:13px;line-height:1.6;padding:8px 16px;text-align:center}
+.caution b{font-weight:700}
+.weakmark{display:inline-block;font-size:11px;background:#fff3cd;border:1px solid #f0c36d;border-radius:8px;padding:0 6px;margin-left:4px;color:#7a5a00}
 section.blk{margin:26px 0}
 section.blk h2{font-size:19px;margin:0 0 8px;padding:2px 0 4px 12px;border-left:6px solid var(--yellow);border-bottom:2px dashed var(--line)}
 section.blk h2 small{font-size:12px;font-weight:400;color:var(--ink2);margin-left:6px}
@@ -284,8 +290,9 @@ def page(title, body, desc="", path="/", extra_head=""):
 <link rel="stylesheet" href="/style.css">{extra_head}</head><body>
 <header class="site"><div class="in"><a class="logo" href="/">{SITE_NAME}<small>{TAGLINE}</small></a>
 <nav class="main"><a href="/">さがす</a><a href="/map/">地図</a><a href="/area/">地域別</a><a href="/about/">このサイトについて</a></nav></div></header>
+<div class="caution">掲載情報は変更されていたり、古くなっていたり、間違っていることがあります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設に直接確かめてください。このサイトは参考情報で、掲載内容による損害などの責任は負いません。</div>
 <main>{body}</main>
-<footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／犬連れ情報の一部：Honda Dog・ウォーカープラスの掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、古い場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。
+<footer><div class="op">運営：未来エージェンシー株式会社</div>{SITE_NAME}　地図データ：© OpenStreetMap contributors（ODbL）／道の駅：道の駅公式ホームページ（全国「道の駅」連絡会）／車中泊施設：くるま旅クラブ・RV-Park.jp（日本RV協会）の掲載情報／犬連れ情報の一部：Honda Dog・ウォーカープラスの掲載情報／住所：国土地理院／写真：Wikimedia Commons（写真ごとに撮影者とライセンスを表示）<br>掲載情報は取得した時点のもので、変更されていたり古かったり、間違っている場合があります。犬を連れて行けるか、営業時間・料金・ルールは、出かける前に必ず施設の公式情報や電話で確かめてください。当サイトは参考情報の提供のみを目的としており、掲載内容の正確さを保証せず、掲載内容の利用によって生じた損害について責任を負いません。
 <div style="margin-top:8px"><a href="http://webservice.recruit.co.jp/"><img src="http://webservice.recruit.co.jp/banner/hotpepper-s.gif" alt="ホットペッパーグルメ Webサービス" width="135" height="17" border="0" title="ホットペッパーグルメ Webサービス"></a></div></footer>
 <script>document.addEventListener('click',function(ev){{var a=ev.target.closest&&ev.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(/^https?:/.test(h)&&a.host!==location.host){{a.target='_blank';a.rel=(a.rel?a.rel+' ':'')+'noopener'}}}},true)</script>
 </body></html>"""
@@ -331,16 +338,11 @@ def stance(s):
     if k == "dogrun":
         return ('<div class="note ok">地図データ（OpenStreetMap）にドッグランとして登録されている場所です。'
                 '利用登録やワクチン証明が要るドッグランも多いので、行く前に公式情報で確かめてください。</div>')
-    if k == "cafe":
-        dv = (s.get("t", {}).get("dog") or "")
-        if dv in ("yes", "leashed", "outside", "designated"):
-            return ('<div class="note">地図データで「犬連れOK」と登録されているお店です。店内OKか、テラス席だけか、大型犬はどうかは店ごとに違います。'
-                    '行く前に電話や公式サイトで確かめてください。</div>')
-        return ('<div class="note">ドッグカフェ・犬カフェとして店名や地図データから見つけたお店です。犬を連れて入れる店と、店の犬とふれあう店があります。'
-                '行く前に公式情報で確かめてください。</div>')
-    if k == "play":
-        return ('<div class="note">地図データで犬の散歩・同伴ができると登録されている、または犬と遊べる施設として見つけた場所です。'
-                'エリアによって犬NGの場所もあるので、現地の看板に従ってください。リードとマナー袋は必ず。</div>')
+    if k in ("cafe", "play", "stay"):
+        what = {"cafe": "お店", "play": "場所", "stay": "宿・キャンプ場"}[k]
+        return (f'<div class="note warn">犬OK未確認：この{what}は、だれでも書き込める地図データ（OpenStreetMap）に「犬OK」と登録されているだけで、'
+                '施設の公式情報やペット情報サイトでは確かめられていません。変わっていることもあります。'
+                '出かける前に、必ず電話や公式サイトで犬を連れて行けるか確かめてください。</div>')
     return ('<div class="note">地図データでペット同伴OKと登録されている宿・キャンプ場です。泊まれる犬の大きさや数、部屋の条件は予約のときに確かめてください。</div>')
 
 
@@ -617,7 +619,7 @@ function match(d){
  if(st.q){const q=st.q.toLowerCase();if(!(d.n+' '+(PREFS[d.p-1]||'')+' '+d.c+' '+KIND[d.k][0]+' '+d.ic.join(' ')).toLowerCase().includes(q))return false}
  return true}
 function card(d){const K=KIND[d.k],km=me?dist(d):null;
- return `<a class="card" style="--c:${K[1]}" href="/s/${d.i}/"><div class="ph" style="${d.ph?`background-image:url('${esc(d.ph)}')`:''}">${d.ph?'':K[2]}</div><div><div class="nm"><span class="kb" style="background:${K[1]}">${K[0]}</span>${esc(d.n)}</div><div class="sub">${esc(PREFS[d.p-1]||'')} ${esc(d.c)}${km!==null?`　ここから${km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'}`:''}</div><div class="ic">${d.ic.map(x=>`<span class="${/OK|無料|犬|広い|エリア/.test(x)?'g':/室内|テラス|屋外|車中泊/.test(x)?'o':''}">${esc(x)}</span>`).join('')}</div></div></a>`}
+ return `<a class="card" style="--c:${K[1]}" href="/s/${d.i}/"><div class="ph" style="${d.ph?`background-image:url('${esc(d.ph)}')`:''}">${d.ph?'':K[2]}</div><div><div class="nm"><span class="kb" style="background:${K[1]}">${K[0]}</span>${esc(d.n)}</div><div class="sub">${esc(PREFS[d.p-1]||'')} ${esc(d.c)}${km!==null?`　ここから${km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'}`:''}</div><div class="ic">${d.ic.map(x=>`<span class="${/未確認/.test(x)?'w':/OK|無料|犬|広い|エリア/.test(x)?'g':/室内|テラス|屋外|車中泊/.test(x)?'o':''}">${esc(x)}</span>`).join('')}</div></div></a>`}
 function render(){const r=DATA.filter(match);
  const KO=Object.keys(KIND);if(me)r.sort((a,b)=>dist(a)-dist(b));else r.sort((a,b)=>KO.indexOf(a.k)-KO.indexOf(b.k)||b.sc-a.sc||(b.ph?1:0)-(a.ph?1:0));
  $('#count').innerHTML=`<b>${r.length.toLocaleString()}</b> 件${me?'（近い順）':''}`;

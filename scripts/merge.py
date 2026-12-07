@@ -213,6 +213,9 @@ def main():
         k = classify(r)
         if not k:
             continue
+        # 12/7 店名の一部（dog・ワン等）だけで拾った店・宿・公園は載せない。犬の可否タグがある所だけ
+        if k in ("cafe", "stay", "play") and dogval(r) not in DOGOK and not dogval(r).startswith(("yes", "leashed")):
+            continue
         name = nm(r)
         spots.append({"sid": r["osm"], "kind": k, "name": name, "lat": r["lat"], "lng": r["lng"], "t": {x: r[x] for x in KEEP if x in r},
                       "web": web_of(r), "address": addr_of(r), "src": "osm", "_raw": r})
@@ -436,7 +439,11 @@ def main():
         sc += 0.4 if s.get("in_michi") or s.get("in_sapa") else 0
         sc += 1.0 if s.get("exts") else 0
         sc += 0.3 if t.get("_area", 0) and t["_area"] > 800 else 0
-        s["score"] = round(min(sc, 5), 1)
+        # 犬OKの根拠が地図データ（OSM）のタグだけの店・宿・公園は「未確認」扱い
+        s["weak"] = s["src"] == "osm" and s["kind"] != "dogrun" and not s.get("exts")
+        if s["weak"]:
+            sc -= 1.5
+        s["score"] = round(max(min(sc, 5), 0.5), 1)
     spots.sort(key=lambda s: (PREFS.index(s["pref"]) if s.get("pref") in PREFS else 99, s["kind"], s["name"]))
     dump(D / "spots.json", spots)
     from collections import Counter

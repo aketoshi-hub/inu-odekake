@@ -21,5 +21,26 @@
   "src_name": "店の公式サイト",
   "src_url": "https://kiyosatonomorisyokudo-ddandlua.com/access.html",
   "fetched": "2026-12-03"
+ },
+ {
+  "sid": "x-moegi-rock",
+  "kind": "cafe",
+  "name": "萌木の村 ROCK",
+  "address": "山梨県北杜市高根町清里3545",
+  "lat": 35.9236,
+  "lng": 138.4347,
+  "approx": true,
+  "tel": "0551-48-2521",
+  "web": "https://rock1971.jp/",
+  "info": {
+   "犬の同伴": "テラス席でワンちゃんOK（店内は不可）",
+   "営業時間": "11:00〜20:00（L.O.19:30）",
+   "定休日": "無休（メンテナンス休業あり）",
+   "駐車場": "あり（萌木の村共用）",
+   "喫煙": "店内禁煙"
+  },
+  "src_name": "清里観光振興会の公式観光サイト・PORTA（山梨日日新聞）",
+  "src_url": "https://kiyosato.gr.jp/rock/",
+  "fetched": "2026-12-07"
  }
 ]
