@@ -24,6 +24,7 @@ jobs:
         if: always()
         run: bash scripts/save.sh "住所を補う" data/addr.json
   photos:
+    if: false  # 12/7 近くの関係ない写真が付くので止める
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
