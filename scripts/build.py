@@ -595,7 +595,7 @@ def spot_page(s, photos):
             f'<h1>{e(s["name"])}</h1><div class="where">{e(where)}</div></div>{gal}{stance(s)}'
             f'<p class="disc">掲載情報は取得した時点のもので、古い場合があります。犬を連れて行けるか、営業日・料金・ルールは、出かける前に必ず施設に確かめてください。</p>'
             f'<div class="tiles">{"".join(tiles)}</div>{btns}{info}{"".join(secs)}')
-    bits = [x[1] for x in badges(s)][:4]
+    bits = [x[1] for x in badges(s) if x[0] != "w"][:4]
     desc = f'{s["name"]}（{where}）の{lab}情報。' + ("、".join(bits) + "。" if bits else "") + "近くのドッグラン、犬OKの店、動物病院まで。"
     head = spot_ld(s, ph)
     if mm:
@@ -677,7 +677,7 @@ def feed(spots, photos):
         u = f'{SITE_URL}/s/{s["sid"]}/'
         lab = KIND[s["kind"]][0]
         where = " ".join(x for x in (s.get("pref", ""), s.get("city", "")) if x)
-        desc = f'{s["name"]}（{where}）の{lab}情報。' + "、".join(x[1] for x in badges(s)[:4])
+        desc = f'{s["name"]}（{where}）の{lab}情報。' + "、".join(x[1] for x in badges(s) if x[0] != "w")
         img = ""
         ph = photos.get(s["sid"])
         if ph:
