@@ -132,6 +132,8 @@ def badges(s, photos=None):
     out = []
     if s.get("weak"):
         out.append(("w", "犬OK未確認"))
+    if s.get("kind") == "cafe" and s.get("web"):
+        out.append(("", "公式サイトあり"))
     for z in s.get("size", [])[:2]:
         if "=" not in z:
             out.append(("g", z))
